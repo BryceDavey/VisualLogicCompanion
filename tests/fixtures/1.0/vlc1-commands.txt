@@ -1,0 +1,2 @@
+VLC1 commands 2 255 5e0dd08a
+{"instance":"a-0001","commands":[{"id":17,"name":"dashboard.press","args":{"id":"77000000000000058/Main/3/0"},"expiresMs":1797176216425},{"id":18,"name":"dashboard.slider","args":{"id":"77000000000000058/Main/3/3","value":7.5},"expiresMs":1797176216425}]}

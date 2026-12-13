@@ -1,0 +1,2 @@
+VLC1 app 9 172 8990301d
+{"app":"Visual Logic Companion","appVersion":"1.0.0","protocol":"1.0","instance":"a-0001","capabilities":["state","commands"],"heartbeatMs":1797176206000,"intervalMs":2000}

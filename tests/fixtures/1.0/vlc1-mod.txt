@@ -1,0 +1,2 @@
+VLC1 mod 3 367 9b7d7478
+{"mod":"Visual Logic","modVersion":"0.26.0","protocol":"1.0","session":"s-0001","world":"Test World","player":"Engineer","role":"single","capabilities":["dashboards","dashboard.press","dashboard.switch","dashboard.slider","blocks","blocks.enabled","drills","block.press"],"remote":"full","heartbeatMs":1797176206425,"intervalMs":5000,"appSeen":"a-0001","active":true}

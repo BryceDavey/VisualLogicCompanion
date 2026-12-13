@@ -1,0 +1,2 @@
+VLC1 mod 7 351 300e3d18
+{"mod":"Visual Logic","modVersion":"9.0.0","protocol":"1.99","session":"s-0099","world":"Test World","player":"Engineer","role":"dedicated-client","capabilities":["dashboards","dashboard.press","dashboard.switch","warp.drive"],"remote":"full","heartbeatMs":1797176206425,"intervalMs":5000,"appSeen":"a-0099","active":true,"theme":{"accent":"#ff00ff"}}
