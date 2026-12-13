@@ -2,7 +2,7 @@
 
 ## 0.1.0 (unreleased)
 
-- First version, for companion protocol 1.0 (Visual Logic's `docs/companion-protocol.md`).
+- First version, for companion protocol 1.0 (`docs/companion-protocol.md`, copied from Visual Logic).
 - Finds Visual Logic's storage folder by itself. With a Workshop copy and a local copy, it says hello to both and
   follows the one that answers.
 - The page shows:

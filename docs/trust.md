@@ -25,7 +25,7 @@ the first test builds.
 - It reads and writes only Visual Logic's storage folder and its own settings file.
 - It needs nothing installed: one self-contained exe, the page built in, no third-party packages.
 - Its only outbound connection is the optional update check: HTTPS to GitHub's public API for the one repository in
-  `updateRepo` (empty means no check at all), at start and every 6 hours. No login, no statistics, nothing about you
+  `updateRepo` (this repository by default; empty means no check at all), at start and every 6 hours. No login, no statistics, nothing about you
   or your game is sent.
 - It installs an update only when you click, only from that repository's release downloads, and only if its SHA-256
   matches the release's `SHA256SUMS.txt`. The previous version is kept (`--rollback` puts it back), and if the new one

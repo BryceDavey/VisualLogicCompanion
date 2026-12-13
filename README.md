@@ -26,7 +26,7 @@ Space Engineers + Visual Logic  ──files──►  Visual Logic Companion  �
   it, and the page needs the key in the link the companion opens.
 
 The protocol is versioned and documented in Visual Logic's
-[`docs/companion-protocol.md`](https://github.com/BryceDavey/VisualLogic/blob/feat/ui-spike/docs/companion-protocol.md).
+[`docs/companion-protocol.md`](docs/companion-protocol.md).
 An older companion keeps working with a newer Visual Logic, and shows a note when an update adds features.
 
 ## Use it
@@ -42,7 +42,7 @@ Options:
 
 Settings live in `%AppData%\VisualLogicCompanion\settings.json`:
 - `port`, and `token`, the page's key (delete the file to get a new key)
-- `updateRepo`: the GitHub repository releases come from, as `owner/name`. Empty: no update check.
+- `updateRepo`: the GitHub repository releases come from, as `owner/name` (default `BryceDavey/VisualLogicCompanion`). Empty: no update check.
 - `updateCheck`: `false` turns the update check off
 
 ## Like a tablet
@@ -85,3 +85,7 @@ The version is set in one place, `src/VisualLogicCompanion/VisualLogicCompanion.
 `tools/sync-protocol.ps1` after changing Visual Logic, or `tools/sync-protocol.ps1 -Check` to compare.
 `tests/fixtures/1.99-extra` (made by `tools/make-extra-fixtures.py`) stands for a future Visual Logic: the tests check
 this app still shows everything it knows from it.
+
+## Licence
+
+GPL-3.0: see [LICENSE](LICENSE). You may use, change and share it; copies and changed versions stay under the same licence.

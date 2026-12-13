@@ -14,7 +14,8 @@ namespace VisualLogicCompanion
         public int Port = 8791;
         public string Token;
         /// <summary>"owner/name" of the GitHub repository releases come from; empty: no update check.</summary>
-        public string UpdateRepo = "";
+        public const string DefaultUpdateRepo = "BryceDavey/VisualLogicCompanion";
+        public string UpdateRepo = DefaultUpdateRepo;
         public bool UpdateCheck = true;
 
         public static string DefaultDir
@@ -34,7 +35,7 @@ namespace VisualLogicCompanion
                 long port = o.Long("port", 8791);
                 if (port > 0 && port < 65536) s.Port = (int)port;
                 s.Token = o.Str("token");
-                s.UpdateRepo = o.Str("updateRepo", "");
+                s.UpdateRepo = o.Str("updateRepo", DefaultUpdateRepo);
                 s.UpdateCheck = o.Bool("updateCheck", true);
             }
             if (string.IsNullOrEmpty(s.Token) || s.Token.Length < 32 || o == null || !o.Has("updateRepo"))
