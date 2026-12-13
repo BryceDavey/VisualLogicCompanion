@@ -259,7 +259,7 @@ construct is back in range. `access` is `tablet` (in range) or `seated` (section
 | `dashboard.slider` | `id`, `value` (number) | `dashboard.slider` | Sets a slider or dial, kept inside its range. |
 | `block.enabled` | `id`, `enabled` (bool) | `blocks.enabled` | Turns a machine block on a Visual Logic construct on or off. |
 | `drills.enabled` | `construct` (id), `enabled` (bool) | `drills` | Turns every drill on a construct on or off. |
-| `block.press` | `id` (logic block), `button` (int, 0 = all) | `block.press` | Same as the toolbar's "Press button N". |
+| `block.press` | `id` (logic block), `button` (int, 0 = all) | `block.press` | Same as the toolbar's "Press button N". `not_found` when no button there fired (none with that number, or none in a project where the player has Use). |
 
 ## 8. Inside the mod
 
