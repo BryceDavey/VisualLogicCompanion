@@ -52,6 +52,7 @@ public class FixtureTests
         Assert.Equal("Rate", s.Sliders[0].Name);
         Assert.Equal(10, s.Sliders[0].Max);
         Assert.Equal("Start", s.LogicBlocks[0].Buttons[0].Name);
+        Assert.True(s.Dashboards[0].Use);
     }
 
     [Fact]
@@ -64,6 +65,7 @@ public class FixtureTests
         Assert.Equal("knob", s.Sliders[0].Type);           // an unknown control type: still a number with a range
         Assert.Equal("laser", s.Blocks[0].Type);
         Assert.Single(s.Buttons);
+        Assert.True(s.Dashboards[0].Use);                  // a state from before "use" counts as usable
     }
 
     [Fact]

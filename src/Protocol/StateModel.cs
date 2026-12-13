@@ -11,7 +11,7 @@ namespace VisualLogic.Companion
         public const int MaxBodyChars = 256 * 1024;
 
         public class Construct { public string Id, Name; public int Grids, Drills, DrillsOn; public double CargoFill; }
-        public class Dashboard { public string Id, Block, BlockName, Project, Screen, Warning; public int Node; public bool Live; }
+        public class Dashboard { public string Id, Block, BlockName, Project, Screen, Warning; public int Node; public bool Live, Use; }
         public class Reading { public string Id, Dashboard, Name, Unit, Colour; public object Value; }
         public class Button { public string Id, Dashboard, Name; }
         public class Switch { public string Id, Dashboard, Name; public bool On, Auto; }
@@ -82,7 +82,7 @@ namespace VisualLogic.Companion
             l = new List<object>();
             foreach (var d in Dashboards)
                 l.Add(new JObj().Set("id", d.Id).Set("block", d.Block).Set("blockName", d.BlockName).Set("project", d.Project)
-                    .Set("node", (long)d.Node).Set("screen", d.Screen).Set("live", d.Live).Set("warning", d.Warning));
+                    .Set("node", (long)d.Node).Set("screen", d.Screen).Set("live", d.Live).Set("use", d.Use).Set("warning", d.Warning));
             o.Set("dashboards", l);
             l = new List<object>();
             foreach (var r in Readings)
@@ -131,7 +131,7 @@ namespace VisualLogic.Companion
                     DrillsOn = (int)x.Long("drillsOn"), CargoFill = x.Num("cargoFill", 0) });
             foreach (var x in Items(o, "dashboards"))
                 m.Dashboards.Add(new Dashboard { Id = x.Str("id", ""), Block = x.Str("block", ""), BlockName = x.Str("blockName", ""), Project = x.Str("project", ""),
-                    Node = (int)x.Long("node"), Screen = x.Str("screen", ""), Live = x.Bool("live"), Warning = x.Str("warning") });
+                    Node = (int)x.Long("node"), Screen = x.Str("screen", ""), Live = x.Bool("live"), Use = x.Bool("use", true), Warning = x.Str("warning") });
             foreach (var x in Items(o, "readings"))
                 m.Readings.Add(new Reading { Id = x.Str("id", ""), Dashboard = x.Str("dashboard", ""), Name = x.Str("name", ""), Value = x["value"], Unit = x.Str("unit", ""), Colour = x.Str("colour") });
             foreach (var x in Items(o, "buttons"))

@@ -98,7 +98,9 @@ const colours = { green:"#43c07a", amber:"#e0a030", red:"#e05555", blue:"#4fa3ff
 
 function dashboardCard(d) {
   const s = el("section", {}, el("h2", { text: d.blockName + " · " + d.project }), el("div", { class: "sub", text: d.screen }));
+  const use = d.live && d.use !== false; // view-only projects: look, don't touch
   if (!d.live) s.append(el("div", { class: "warn", text: d.warning || "Not live." }));
+  else if (d.use === false) s.append(el("div", { class: "warn", text: "View only: ask the project's owner for Use." }));
   else if (d.warning) s.append(el("div", { class: "warn", text: d.warning }));
   for (const r of state.readings.filter(x => x.dashboard === d.id)) {
     const dot = r.colour ? el("span", { class: "dot" }) : null;
@@ -107,15 +109,15 @@ function dashboardCard(d) {
   }
   for (const b of state.buttons.filter(x => x.dashboard === d.id))
     s.append(el("div", { class: "row" }, el("span", { class: "name", text: b.name }),
-      el("button", { text: "Press", disabled: !d.live || !can("dashboard.press"), on: { click: () => run("dashboard.press", { id: b.id }) } })));
+      el("button", { text: "Press", disabled: !use || !can("dashboard.press"), on: { click: () => run("dashboard.press", { id: b.id }) } })));
   for (const w of state.switches.filter(x => x.dashboard === d.id))
     s.append(el("div", { class: "row" }, el("span", { class: "name" }, w.name, w.auto ? el("span", { class: "auto", text: "AUTO" }) : null),
-      el("button", { class: "switch" + (w.on ? " on" : ""), text: w.on ? "On" : "Off", disabled: !d.live || w.auto || !can("dashboard.switch"),
+      el("button", { class: "switch" + (w.on ? " on" : ""), text: w.on ? "On" : "Off", disabled: !use || w.auto || !can("dashboard.switch"),
         on: { click: () => run("dashboard.switch", { id: w.id, on: !w.on }) } })));
   for (const v of state.sliders.filter(x => x.dashboard === d.id)) {
     const label = el("span", { class: "value", text: fmt(v.value, v.unit) });
     const step = (v.max - v.min) / 100 || 1;
-    const input = el("input", { type: "range", min: v.min, max: v.max, step: step, value: v.value, disabled: !d.live || v.auto || !can("dashboard.slider"),
+    const input = el("input", { type: "range", min: v.min, max: v.max, step: step, value: v.value, disabled: !use || v.auto || !can("dashboard.slider"),
       on: { input: e => { label.textContent = fmt(+e.target.value, v.unit); busy = true; },
             change: e => { busy = false; run("dashboard.slider", { id: v.id, value: +e.target.value }); } } });
     s.append(el("div", { class: "row" }, el("span", { class: "name" }, v.name, v.auto ? el("span", { class: "auto", text: "AUTO" }) : null), input, label));
