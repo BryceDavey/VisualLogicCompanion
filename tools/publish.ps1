@@ -31,9 +31,9 @@ $hash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant()
 $caps = Select-String -Path (Join-Path $root 'src/VisualLogicCompanion/Compatibility.cs') -Pattern 'KnownModCapabilities' -Context 0,1 |
     ForEach-Object { $_.Context.PostContext } | Select-String -Pattern '"([a-z.]+)"' -AllMatches |
     ForEach-Object { $_.Matches } | ForEach-Object { '"' + $_.Groups[1].Value + '"' }
-$env = Get-Content (Join-Path $root 'src/Protocol/Envelope.cs') -Raw
-$major = [regex]::Match($env, 'Major\s*=\s*(\d+)').Groups[1].Value
-$minor = [regex]::Match($env, 'Minor\s*=\s*(\d+)').Groups[1].Value
+$envelope = Get-Content (Join-Path $root 'src/Protocol/Envelope.cs') -Raw
+$major = [regex]::Match($envelope, 'Major\s*=\s*(\d+)').Groups[1].Value
+$minor = [regex]::Match($envelope, 'Minor\s*=\s*(\d+)').Groups[1].Value
 $meta = "{`"version`":`"$version`",`"protocol`":`"$major.$minor`",`"majors`":[$major],`"capabilities`":[" + ($caps -join ',') + "]}`n"
 [IO.File]::WriteAllText((Join-Path $out 'companion-release.json'), $meta)
 

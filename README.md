@@ -78,11 +78,15 @@ dotnet run --project src/VisualLogicCompanion
 tools/publish.ps1   # the release: out/release/VisualLogicCompanion.exe, SHA256SUMS.txt, companion-release.json
 ```
 
-The version is set in one place, `src/VisualLogicCompanion/VisualLogicCompanion.csproj`. A release is tagged
-`v<version>` and carries the three files `tools/publish.ps1` makes; the update check reads them.
+The version is set in one place, `src/VisualLogicCompanion/VisualLogicCompanion.csproj`. To release:
+1. Set the version there and give it a `## <version>` section in `CHANGELOG.md`; that section becomes the release
+   notes the app shows.
+2. Push a tag `v<version>`. `.github/workflows/release.yml` tests, builds the three files `tools/publish.ps1` makes,
+   attests them and makes a draft release.
+3. Read the draft and publish it. Only then does the update check offer it.
 
-`src/Protocol` and `tests/fixtures/1.0` are copies from Visual Logic. Never edit them here: run
-`tools/sync-protocol.ps1` after changing Visual Logic, or `tools/sync-protocol.ps1 -Check` to compare.
+`docs/companion-protocol.md`, `src/Protocol` and `tests/fixtures/1.0` are copies from Visual Logic. Never edit them
+here: run `tools/sync-protocol.ps1` after changing Visual Logic, or `tools/sync-protocol.ps1 -Check` to compare.
 `tests/fixtures/1.99-extra` (made by `tools/make-extra-fixtures.py`) stands for a future Visual Logic: the tests check
 this app still shows everything it knows from it.
 

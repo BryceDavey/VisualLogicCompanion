@@ -1,17 +1,20 @@
-# Making the download trustworthy (later)
+# Making the download trustworthy
 
-Players are asked to run an `.exe` from the internet. These steps make that reasonable. None of them is needed for
-the first test builds.
+Players are asked to run an `.exe` from the internet. These steps make that reasonable.
 
-## Easy wins
+## In place
 
-1. **Open source.** Publish this repository so anyone can read what the app does. It's small: one folder of C#, one page.
-2. **Releases built in public.** A GitHub Actions workflow builds and publishes the release from a tag with
-   `tools/publish.ps1` (one self-contained, trimmed exe). Nobody's own PC is in the chain.
+1. **Open source.** Anyone can read what the app does. It's small: one folder of C#, one page.
+2. **Releases built in public.** `.github/workflows/release.yml` builds every release from a `v<version>` tag on
+   GitHub's own Windows runner: it runs the tests, then `tools/publish.ps1` (one self-contained, trimmed exe). Nobody's
+   own PC is in the chain. It refuses a tag that doesn't match the project's version.
 3. **Checksums.** Every release carries `SHA256SUMS.txt`. The app's own updater refuses a download whose hash doesn't
-   match it, and the README says how to check one by hand: `Get-FileHash VisualLogicCompanion.exe`.
-4. **Build provenance.** Add GitHub's artifact attestations (`actions/attest-build-provenance`) to the same workflow,
-   so `gh attestation verify` can show a file came from that workflow and commit.
+   match it. To check one by hand: `Get-FileHash VisualLogicCompanion.exe` and compare with the release's file.
+4. **Build provenance.** The workflow attests the exe and both release files (`actions/attest-build-provenance`), so
+   anyone can check a file came from that workflow and that commit:
+   `gh attestation verify VisualLogicCompanion.exe --repo BryceDavey/VisualLogicCompanion`.
+5. **A person publishes.** The workflow only makes a draft release. The app's update check ignores drafts, so nothing
+   reaches players until someone reads the draft and publishes it.
 
 ## Later, if needed
 
