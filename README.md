@@ -38,9 +38,29 @@ Options:
 - `--port N`: the port to listen on (default 8791; the next free one of the nine after it if it's taken)
 - `--no-browser`: don't open the browser
 - `--version`: print the version and protocol
+- `--rollback`: go back to the version before the last update
 
-Settings (port and the page's key) live in `%AppData%\VisualLogicCompanion\settings.json`. Delete the file to get a
-new key.
+Settings live in `%AppData%\VisualLogicCompanion\settings.json`:
+- `port`, and `token`, the page's key (delete the file to get a new key)
+- `updateRepo`: the GitHub repository releases come from, as `owner/name`. Empty: no update check.
+- `updateCheck`: `false` turns the update check off
+
+## Like a tablet
+
+The page reaches what your character could reach with a tablet in hand. A construct is in range when one of its
+broadcasting antennas covers you, directly or relayed through your other antennas, or when you're sitting in it.
+Out of range, it shows **No signal** with its last values greyed out until you're back in range. Out of a seat, the
+page is a tablet: look, use dashboards, switch machines. Seated, you get full access (editing workflows from the
+page will need a seat when it comes). Dead or respawning, nothing
+is in range.
+
+## Updates and compatibility
+
+The page says how well this app fits your Visual Logic: **Fully compatible**; **Working, not the best it could be**,
+when Visual Logic can do more than this app knows (it says what, and whether a newer companion knows it); or
+**Not compatible**, with why. When a newer release is out it shows **Update available** with the notes. **Update now**
+downloads it from the release, checks it against the release's `SHA256SUMS.txt`, and swaps it in only if it matches.
+The old version is kept for `--rollback`. Nothing updates without your click.
 
 ## Server owners
 
@@ -48,13 +68,18 @@ In the world's storage folder, `Storage\...VisualLogic\companion.txt` sets what 
 - `remote=full` (default): see and use their own dashboards and machines
 - `remote=view`: see only
 - `remote=off`: nothing
+- `range=on` (default): only constructs in range of the player's antennas; `range=off`: everything they may use
 
 ## Build and test
 
 ```powershell
 dotnet test tests/Companion.Tests
 dotnet run --project src/VisualLogicCompanion
+tools/publish.ps1   # the release: out/release/VisualLogicCompanion.exe, SHA256SUMS.txt, companion-release.json
 ```
+
+The version is set in one place, `src/VisualLogicCompanion/VisualLogicCompanion.csproj`. A release is tagged
+`v<version>` and carries the three files `tools/publish.ps1` makes; the update check reads them.
 
 `src/Protocol` and `tests/fixtures/1.0` are copies from Visual Logic. Never edit them here: run
 `tools/sync-protocol.ps1` after changing Visual Logic, or `tools/sync-protocol.ps1 -Check` to compare.

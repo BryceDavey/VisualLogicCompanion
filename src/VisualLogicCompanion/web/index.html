@@ -32,15 +32,28 @@
   .empty { color:var(--dim); padding:20px 18px; }
   #toast { position:fixed; bottom:16px; left:50%; transform:translateX(-50%); background:#3a1f1f; border:1px solid #7a3535; padding:8px 14px; border-radius:8px; display:none; max-width:80vw; }
   footer { color:var(--dim); font-size:12px; padding:0 18px 18px; }
+  #compat { display:none; margin:12px 18px 0; padding:8px 14px; border-radius:8px; border:1px solid var(--line); font-size:13px; }
+  #compat.full { display:none; } #compat.partial { display:block; background:#2c2716; border-color:#5a4a1c; color:#f0dca0; }
+  #compat.incompatible { display:block; background:#2c1616; border-color:#6a2a2a; color:#f0b0b0; }
+  #update { display:none; margin:12px 18px 0; padding:10px 14px; border-radius:8px; background:#16242c; border:1px solid #2a4f66; }
+  #update .notes { white-space:pre-wrap; color:var(--dim); font-size:12px; max-height:140px; overflow:auto; margin:6px 0; }
+  #update a { color:var(--accent); }
+  .pill.full { background:#1f4d33; color:#9ff0c0; } .pill.partial { background:#4d3f1f; color:#f0d79f; } .pill.incompatible { background:#4d1f1f; color:#f0a0a0; }
+  section.nosignal { opacity:.5; filter:grayscale(1); }
+  .signal { font-size:11px; padding:1px 6px; border-radius:4px; margin-left:6px; background:#4d1f1f; color:#f0a0a0; }
+  .tier { font-size:11px; padding:1px 6px; border-radius:4px; margin-left:6px; background:#22303f; color:#9fc4f0; }
 </style>
 </head>
 <body>
 <header>
   <h1>Visual Logic Companion</h1>
   <span id="link" class="pill">starting</span>
+  <span id="compatPill" class="pill" style="display:none"></span>
   <span id="who" class="who"></span>
 </header>
 <div id="banner"></div>
+<div id="compat"></div>
+<div id="update"></div>
 <main id="main"></main>
 <div id="empty" class="empty" style="display:none"></div>
 <div id="toast"></div>
@@ -52,7 +65,9 @@ let token = sessionStorage.getItem("vlc-token") || "";
 const m = /[#&]token=([0-9a-f]+)/.exec(location.hash);
 if (m) { token = m[1]; sessionStorage.setItem("vlc-token", token); history.replaceState(null, "", location.pathname); }
 
-let status = null, state = null, busy = false, lastError = "";
+let status = null, state = null, busy = false, lastError = "", update = null;
+// What each construct showed while in range, to grey out when the signal is lost (keyed by construct id).
+const lastKnown = {};
 const caps = () => (status && status.mod && status.mod.capabilities) || [];
 const can = c => caps().includes(c);
 
@@ -96,25 +111,28 @@ function fmt(v, unit) {
 
 const colours = { green:"#43c07a", amber:"#e0a030", red:"#e05555", blue:"#4fa3ff", white:"#f0f0f0", grey:"#777" };
 
-function dashboardCard(d) {
-  const s = el("section", {}, el("h2", { text: d.blockName + " · " + d.project }), el("div", { class: "sub", text: d.screen }));
-  const use = d.live && d.use !== false; // view-only projects: look, don't touch
-  if (!d.live) s.append(el("div", { class: "warn", text: d.warning || "Not live." }));
+// 'src' is the state (or, out of range, what that construct last showed); 'off' disables every control.
+function dashboardCard(d, src, off) {
+  src = src || state;
+  const s = el("section", off ? { class: "nosignal" } : {}, el("h2", { text: d.blockName + " · " + d.project }), el("div", { class: "sub", text: d.screen }));
+  const use = !off && d.live && d.use !== false; // view-only projects: look, don't touch
+  if (off) s.append(el("div", { class: "warn", text: "No signal: last values shown." }));
+  else if (!d.live) s.append(el("div", { class: "warn", text: d.warning || "Not live." }));
   else if (d.use === false) s.append(el("div", { class: "warn", text: "View only: ask the project's owner for Use." }));
   else if (d.warning) s.append(el("div", { class: "warn", text: d.warning }));
-  for (const r of state.readings.filter(x => x.dashboard === d.id)) {
+  for (const r of src.readings.filter(x => x.dashboard === d.id)) {
     const dot = r.colour ? el("span", { class: "dot" }) : null;
     if (dot) dot.style.background = colours[r.colour] || "#777";
     s.append(el("div", { class: "row" }, el("span", { class: "name" }, dot, r.name), el("span", { class: "value", text: fmt(r.value, r.unit) })));
   }
-  for (const b of state.buttons.filter(x => x.dashboard === d.id))
+  for (const b of src.buttons.filter(x => x.dashboard === d.id))
     s.append(el("div", { class: "row" }, el("span", { class: "name", text: b.name }),
       el("button", { text: "Press", disabled: !use || !can("dashboard.press"), on: { click: () => run("dashboard.press", { id: b.id }) } })));
-  for (const w of state.switches.filter(x => x.dashboard === d.id))
+  for (const w of src.switches.filter(x => x.dashboard === d.id))
     s.append(el("div", { class: "row" }, el("span", { class: "name" }, w.name, w.auto ? el("span", { class: "auto", text: "AUTO" }) : null),
       el("button", { class: "switch" + (w.on ? " on" : ""), text: w.on ? "On" : "Off", disabled: !use || w.auto || !can("dashboard.switch"),
         on: { click: () => run("dashboard.switch", { id: w.id, on: !w.on }) } })));
-  for (const v of state.sliders.filter(x => x.dashboard === d.id)) {
+  for (const v of src.sliders.filter(x => x.dashboard === d.id)) {
     const label = el("span", { class: "value", text: fmt(v.value, v.unit) });
     const step = (v.max - v.min) / 100 || 1;
     const input = el("input", { type: "range", min: v.min, max: v.max, step: step, value: v.value, disabled: !use || v.auto || !can("dashboard.slider"),
@@ -125,27 +143,31 @@ function dashboardCard(d) {
   return s;
 }
 
-function logicCard(b) {
+function logicCard(b, off) {
   if (!b.buttons.length) return null;
-  const s = el("section", {}, el("h2", { text: b.name }), el("div", { class: "sub", text: "Visual Logic Block buttons" }));
+  const s = el("section", off ? { class: "nosignal" } : {}, el("h2", { text: b.name }), el("div", { class: "sub", text: "Visual Logic Block buttons" }));
   for (const btn of b.buttons)
     s.append(el("div", { class: "row" }, el("span", { class: "name", text: btn.number + ": " + btn.name }),
-      el("button", { text: "Press", disabled: !can("block.press"), on: { click: () => run("block.press", { id: b.id, button: btn.number }) } })));
+      el("button", { text: "Press", disabled: off || !can("block.press"), on: { click: () => run("block.press", { id: b.id, button: btn.number }) } })));
   return s;
 }
 
-function constructCard(c) {
+function constructCard(c, src, off) {
+  src = src || state;
   const bar = el("div", { class: "bar" }, el("div"));
   bar.firstChild.style.width = Math.max(0, Math.min(100, c.cargoFill)) + "%";
-  const s = el("section", {}, el("h2", { text: c.name }), el("div", { class: "sub", text: c.grids + (c.grids === 1 ? " grid" : " grids") }),
+  const title = el("h2", { text: c.name },
+    off ? el("span", { class: "signal", text: "NO SIGNAL" }) : el("span", { class: "tier", text: c.access === "seated" ? "SEATED" : "TABLET" }));
+  const s = el("section", off ? { class: "nosignal" } : {}, title,
+    el("div", { class: "sub", text: off ? "Out of your antennas' range: last values shown." : c.grids + (c.grids === 1 ? " grid" : " grids") }),
     el("div", { class: "row" }, el("span", { class: "name", text: "Cargo" }), bar, el("span", { class: "value", text: c.cargoFill + " %" })));
   if (c.drills > 0)
     s.append(el("div", { class: "row" }, el("span", { class: "name", text: "Drills: " + c.drillsOn + " of " + c.drills + " on" }),
-      el("button", { text: "All on", disabled: !can("drills"), on: { click: () => run("drills.enabled", { construct: c.id, enabled: true }) } }),
-      el("button", { text: "All off", disabled: !can("drills"), on: { click: () => run("drills.enabled", { construct: c.id, enabled: false }) } })));
-  for (const b of state.blocks.filter(x => x.construct === c.id))
+      el("button", { text: "All on", disabled: off || !can("drills"), on: { click: () => run("drills.enabled", { construct: c.id, enabled: true }) } }),
+      el("button", { text: "All off", disabled: off || !can("drills"), on: { click: () => run("drills.enabled", { construct: c.id, enabled: false }) } })));
+  for (const b of src.blocks.filter(x => x.construct === c.id))
     s.append(el("div", { class: "row" }, el("span", { class: "name", text: b.name, title: b.type + (b.working ? ", working" : "") }),
-      el("button", { class: "switch" + (b.enabled ? " on" : ""), text: b.enabled ? "On" : "Off", disabled: !can("blocks.enabled"),
+      el("button", { class: "switch" + (b.enabled ? " on" : ""), text: b.enabled ? "On" : "Off", disabled: off || !can("blocks.enabled"),
         on: { click: () => run("block.enabled", { id: b.id, enabled: !b.enabled }) } })));
   return s;
 }
@@ -156,22 +178,83 @@ function render() {
   const st = status ? status.link : "offline";
   link.textContent = st; link.className = "pill " + st;
   const mod = status && status.mod;
-  who.textContent = mod ? `${mod.player} in ${mod.world} · Visual Logic ${mod.modVersion} · ${mod.role}` + (mod.remote !== "full" ? ` · server allows: ${mod.remote}` : "") : "";
+  who.textContent = mod ? `${mod.player} in ${mod.world} · Visual Logic ${mod.modVersion}` + (mod.gameVersion ? ` · Space Engineers ${mod.gameVersion}` : "")
+    + ` · ${mod.role}` + (mod.remote !== "full" ? ` · server allows: ${mod.remote}` : "") + (mod.range === "off" ? " · range off" : "") : "";
+  renderCompat();
+  renderUpdate();
   banner.textContent = status ? status.banner : (lastError || "The companion app isn't answering. Is it still running?");
   banner.style.display = banner.textContent ? "block" : "none";
   document.getElementById("footer").textContent = status ? `Companion ${status.app.version} · protocol ${status.app.protocol}` + (status.folder ? ` · ${status.folder}` : "") : "";
   if (busy) return; // don't redraw under a slider being dragged
   main.replaceChildren();
   if (!state || st !== "connected") { empty.style.display = "block"; empty.textContent = st === "connected" ? "Reading your Visual Logic…" : "Nothing to show yet."; return; }
-  const cards = [];
+  remember();
+  const cards = [], gone = new Set(state.constructs.filter(c => c.signal === "none").map(c => c.id));
   if (can("dashboards")) for (const d of state.dashboards) cards.push(dashboardCard(d));
   for (const b of state.logicBlocks) cards.push(logicCard(b));
-  if (can("blocks")) for (const c of state.constructs) cards.push(constructCard(c));
+  // out of range: what each construct last showed, greyed out and untouchable
+  for (const id of gone) {
+    const k = lastKnown[id];
+    if (!k) continue;
+    if (can("dashboards")) for (const d of k.dashboards) cards.push(dashboardCard(d, k, true));
+    for (const b of k.logicBlocks) cards.push(logicCard(b, true));
+  }
+  if (can("blocks")) for (const c of state.constructs) {
+    if (c.signal !== "none") cards.push(constructCard(c));
+    else if (lastKnown[c.id]) cards.push(constructCard(Object.assign({}, lastKnown[c.id].construct, { name: c.name }), lastKnown[c.id], true));
+    else cards.push(el("section", { class: "nosignal" }, el("h2", { text: c.name }, el("span", { class: "signal", text: "NO SIGNAL" })),
+      el("div", { class: "sub", text: "Out of your antennas' range. Come within range to see it." })));
+  }
   const shown = cards.filter(Boolean);
   main.append(...shown);
   empty.style.display = shown.length ? "none" : "block";
   empty.textContent = "No Visual Logic Blocks you have access to yet." + (state.truncated ? " (The list was cut: too much to show.)" : "");
 }
+
+// Keeps what each in-range construct shows, for when its signal goes.
+function remember() {
+  for (const c of state.constructs) {
+    if (c.signal === "none") continue;
+    const ds = state.dashboards.filter(d => d.construct === c.id), ids = new Set(ds.map(d => d.id));
+    const on = x => ids.has(x.dashboard);
+    lastKnown[c.id] = { construct: c, dashboards: ds, readings: state.readings.filter(on), buttons: state.buttons.filter(on),
+      switches: state.switches.filter(on), sliders: state.sliders.filter(on),
+      logicBlocks: state.logicBlocks.filter(b => b.construct === c.id), blocks: state.blocks.filter(b => b.construct === c.id) };
+  }
+}
+
+const compatWords = { full: "Fully compatible", partial: "Working, not the best it could be", incompatible: "Not compatible" };
+function renderCompat() {
+  const c = status && status.compat, box = document.getElementById("compat"), pill = document.getElementById("compatPill");
+  const level = c ? c.level : "unknown";
+  pill.style.display = compatWords[level] ? "" : "none";
+  pill.className = "pill " + level; pill.textContent = compatWords[level] || ""; pill.title = c ? c.message : "";
+  box.className = level; box.textContent = c && level !== "full" ? c.message : "";
+}
+
+function renderUpdate() {
+  const box = document.getElementById("update");
+  if (!update || !update.available || !update.latest) { box.style.display = "none"; return; }
+  const r = update.latest, helps = status && status.compat && status.compat.updateHelps;
+  box.replaceChildren(el("strong", { text: `Update available: Companion ${r.version}` + (helps ? " (it knows everything your Visual Logic can do)" : "") }),
+    el("div", { class: "notes", text: r.notes || "" }));
+  if (update.applying || update.message) box.append(el("div", { class: "warn", text: update.message }));
+  if (update.canApply)
+    box.append(el("button", { text: update.applying ? "Updating…" : "Update now", disabled: update.applying, on: { click: applyUpdate } }), " ");
+  if (/^https:\/\/github\.com\//.test(r.page || "")) box.append(el("a", { href: r.page, target: "_blank", rel: "noopener noreferrer", text: "Release page" }));
+  box.style.display = "block";
+}
+
+async function applyUpdate() {
+  update.applying = true; update.message = "Downloading and checking…"; renderUpdate();
+  try {
+    const r = await api("/api/update/apply", {});
+    if (!r.ok) { update.applying = false; update.message = r.message; renderUpdate(); }
+    else toast(r.message);
+  } catch (e) { toast("The update is installing: the page reconnects in a few seconds."); }
+}
+
+async function checkUpdate() { try { update = await api("/api/update"); } catch (e) { } }
 
 async function refresh() {
   try {
@@ -183,6 +266,8 @@ async function refresh() {
 }
 refresh();
 setInterval(refresh, 1000);
+checkUpdate();
+setInterval(checkUpdate, 30000);
 </script>
 </body>
 </html>

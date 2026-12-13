@@ -82,7 +82,9 @@ public class FixtureTests
             link.Tick();
             var status = link.Status();
             Assert.Equal("connected", status.Str("link"));
-            Assert.Contains("1.99", status.Str("banner"));
+            Assert.Equal("partial", status.Obj("compat").Str("level"));
+            Assert.Contains("1.99", status.Obj("compat").Str("message"));
+            Assert.Contains("warp.drive", status.Obj("compat").List("unknownCapabilities"));
             Assert.Equal("dedicated-client", status.Obj("mod").Str("role"));
             Assert.NotEqual("null", link.StateJson());
             // a capability this app doesn't know is simply not used; one it knows but the mod lacks is refused here

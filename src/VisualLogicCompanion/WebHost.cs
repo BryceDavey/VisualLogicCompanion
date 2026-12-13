@@ -17,6 +17,7 @@ namespace VisualLogicCompanion
     ///   GET  /api/status     link state, versions, the mod's hello
     ///   GET  /api/state      the player's state as Visual Logic wrote it
     ///   POST /api/commands   {"name":..., "args":{...}}: waits for Visual Logic's final result (up to 12 s)
+    ///   GET  /api/update     the update check's result; POST /api/update/check checks now; POST /api/update/apply installs
     /// Every /api call needs "Authorization: Bearer &lt;token&gt;". Requests must name this server in Host (and Origin, when
     /// sent), so a web page elsewhere can't reach it by DNS rebinding or a cross-site form.
     /// </summary>
@@ -26,6 +27,7 @@ namespace VisualLogicCompanion
         static readonly TimeSpan CommandWait = TimeSpan.FromSeconds(12);
 
         readonly Link link;
+        readonly UpdateService updates;
         readonly byte[] token;
         readonly int wantedPort;
         TcpListener listener;
@@ -34,9 +36,10 @@ namespace VisualLogicCompanion
         int clients;
         byte[] page;
 
-        public WebHost(Link link, string token, int port)
+        public WebHost(Link link, string token, int port, UpdateService updates = null)
         {
             this.link = link;
+            this.updates = updates;
             this.token = Encoding.UTF8.GetBytes(token);
             wantedPort = port;
         }
@@ -128,6 +131,14 @@ namespace VisualLogicCompanion
 
             if (method == "GET" && path == "/api/status") { SendJson(stream, 200, link.Status()); return; }
             if (method == "GET" && path == "/api/state") { Send(stream, 200, "application/json; charset=utf-8", link.StateJson()); return; }
+            if (updates != null && method == "GET" && path == "/api/update") { SendJson(stream, 200, updates.ToJson()); return; }
+            if (updates != null && method == "POST" && path == "/api/update/check") { updates.MaybeCheck(true); SendJson(stream, 200, updates.ToJson()); return; }
+            if (updates != null && method == "POST" && path == "/api/update/apply")
+            {
+                string error = updates.Apply();
+                SendJson(stream, 200, new JObj().Set("ok", error.Length == 0).Set("message", error.Length == 0 ? "Installing: the page reconnects in a few seconds." : error));
+                return;
+            }
             if (method == "POST" && path == "/api/commands")
             {
                 string error;

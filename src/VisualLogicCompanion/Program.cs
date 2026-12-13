@@ -13,6 +13,9 @@ namespace VisualLogicCompanion
     {
         public int Port = 8791;
         public string Token;
+        /// <summary>"owner/name" of the GitHub repository releases come from; empty: no update check.</summary>
+        public string UpdateRepo = "";
+        public bool UpdateCheck = true;
 
         public static string DefaultDir
         {
@@ -31,12 +34,15 @@ namespace VisualLogicCompanion
                 long port = o.Long("port", 8791);
                 if (port > 0 && port < 65536) s.Port = (int)port;
                 s.Token = o.Str("token");
+                s.UpdateRepo = o.Str("updateRepo", "");
+                s.UpdateCheck = o.Bool("updateCheck", true);
             }
-            if (string.IsNullOrEmpty(s.Token) || s.Token.Length < 32)
+            if (string.IsNullOrEmpty(s.Token) || s.Token.Length < 32 || o == null || !o.Has("updateRepo"))
             {
-                s.Token = Convert.ToHexString(RandomNumberGenerator.GetBytes(24)).ToLowerInvariant();
+                if (string.IsNullOrEmpty(s.Token) || s.Token.Length < 32) s.Token = Convert.ToHexString(RandomNumberGenerator.GetBytes(24)).ToLowerInvariant();
                 Directory.CreateDirectory(dir);
-                File.WriteAllText(path, MiniJson.Write(new JObj().Set("port", (long)s.Port).Set("token", s.Token)));
+                File.WriteAllText(path, MiniJson.Write(new JObj().Set("port", (long)s.Port).Set("token", s.Token)
+                    .Set("updateRepo", s.UpdateRepo).Set("updateCheck", s.UpdateCheck)));
             }
             return s;
         }
@@ -48,7 +54,7 @@ namespace VisualLogicCompanion
         {
             string storage = ModFiles.DefaultStorageRoot, settingsDir = Settings.DefaultDir;
             int port = -1;
-            bool browser = true;
+            bool browser = true, updated = false;
             for (int i = 0; i < args.Length; i++)
             {
                 switch (args[i])
@@ -57,6 +63,8 @@ namespace VisualLogicCompanion
                     case "--storage": storage = args[++i]; break;
                     case "--settings": settingsDir = args[++i]; break;
                     case "--no-browser": browser = false; break;
+                    case "--updated-from": updated = true; browser = false; i++; break;
+                    case "--rollback": return Rollback();
                     case "--version": Console.WriteLine(Link.AppName + " " + Link.AppVersion + " (protocol " + Envelope.Protocol + ")"); return 0;
                     default:
                         Console.WriteLine("Usage: VisualLogicCompanion [--port N] [--no-browser] [--storage DIR] [--settings DIR] [--version]");
@@ -65,8 +73,9 @@ namespace VisualLogicCompanion
             }
 
             var settings = Settings.Load(settingsDir);
-            var link = new Link(storage);
-            var web = new WebHost(link, settings.Token, port >= 0 ? port : settings.Port);
+            var updates = new UpdateService(settings.UpdateRepo, settings.UpdateCheck);
+            var link = new Link(storage) { LatestRelease = () => updates.Latest };
+            var web = new WebHost(link, settings.Token, port >= 0 ? port : settings.Port, updates);
             try { web.Start(); }
             catch (Exception ex)
             {
@@ -80,6 +89,11 @@ namespace VisualLogicCompanion
             Console.WriteLine("Only this PC can open it. Keep the link to yourself: it carries the page's key.");
             Console.WriteLine("Looking for Visual Logic in " + storage);
             Console.WriteLine("Close this window or press Ctrl+C to stop.");
+            if (updated && UpdateService.SelfPath != null)
+            {
+                UpdateService.ReportStarted(UpdateService.SelfPath);
+                Console.WriteLine("Updated to " + Link.AppVersion + ". The previous version is kept: run with --rollback to go back.");
+            }
             if (browser)
             {
                 try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
@@ -94,6 +108,20 @@ namespace VisualLogicCompanion
             {
                 try { link.Tick(); }
                 catch (Exception ex) { Console.WriteLine("Error: " + ex.Message); }
+                updates.MaybeCheck();
+                if (updates.SwapRequested)
+                {
+                    updates.SwapRequested = false;
+                    string self = UpdateService.SelfPath, error;
+                    link.Stop();
+                    web.Dispose();
+                    Console.WriteLine("Installing " + updates.Latest.Version + "…");
+                    if (UpdateService.SwapAndHandOver(self, out error)) return 0; // the new version runs the page now
+                    Console.WriteLine(error);
+                    updates.Failed(error);
+                    web = new WebHost(link, settings.Token, port >= 0 ? port : settings.Port, updates);
+                    web.Start();
+                }
                 string now = link.Status().Str("link");
                 if (now != lastStatus)
                 {
@@ -103,6 +131,16 @@ namespace VisualLogicCompanion
             }
             link.Stop();
             web.Dispose();
+            return 0;
+        }
+
+        /// <summary>--rollback: put the previous version back and start it.</summary>
+        static int Rollback()
+        {
+            string self = UpdateService.SelfPath;
+            if (self == null || !File.Exists(Updater.OldPath(self))) { Console.WriteLine("No previous version to go back to."); return 1; }
+            Updater.Restore(self);
+            Console.WriteLine("Went back to the previous version: start the app again.");
             return 0;
         }
 

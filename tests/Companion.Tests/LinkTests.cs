@@ -222,8 +222,9 @@ public class LinkTests
             var link = NewLink(mod);
             link.Tick();
             Assert.Equal("connected", link.Status().Str("link"));
-            Assert.Contains("1.4", link.Status().Str("banner"));
-            Assert.Contains("update the companion", link.Status().Str("banner"));
+            var compat = link.Status().Obj("compat");
+            Assert.Equal("partial", compat.Str("level"));
+            Assert.Contains("1.4", compat.Str("message"));
         }
     }
 

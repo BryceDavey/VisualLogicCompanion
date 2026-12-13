@@ -28,7 +28,14 @@ namespace VisualLogicCompanion
     public sealed class Link
     {
         public const string AppName = "Visual Logic Companion";
-        public const string AppVersion = "0.1.0";
+        /// <summary>From the project's Version (the one place to change it).</summary>
+        public static readonly string AppVersion = VersionOf(typeof(Link).Assembly);
+
+        static string VersionOf(System.Reflection.Assembly a)
+        {
+            var v = a.GetName().Version;
+            return v == null ? "0.0.0" : v.Major + "." + v.Minor + "." + v.Build;
+        }
         public const long HelloIntervalMs = 2000;
         public const long CommandTtlMs = 10000;
         public static readonly string[] AppCapabilities = { "state", "commands" };
@@ -71,6 +78,18 @@ namespace VisualLogicCompanion
         }
 
         public string Folder { get { lock (gate) return current; } }
+
+        /// <summary>The newest release the update check found (for the compatibility status), or null.</summary>
+        public Func<ReleaseInfo> LatestRelease;
+
+        /// <summary>The compatibility status (spec section 12) for the Visual Logic this app talks to, or would.</summary>
+        CompatStatus Compat()
+        {
+            JObj discovery = null;
+            if (current != null) discoveries.TryGetValue(current, out discovery);
+            else foreach (var kv in discoveries) if (kv.Value.Bool("active") && !SpeaksMajor(kv.Value)) { discovery = kv.Value; break; }
+            return Compatibility.Evaluate(AppVersion, discovery, modHello, LatestRelease != null ? LatestRelease() : null);
+        }
 
         // ---------------------------------------------------------------- the page's side
 
@@ -126,6 +145,7 @@ namespace VisualLogicCompanion
                     .Set("banner", banner)
                     .Set("folder", current != null ? Path.GetFileName(current) : null)
                     .Set("mod", modHello)
+                    .Set("compat", Compat().ToJson())
                     .Set("stateAgeMs", stateBody != null ? now - stateReadMs : -1L);
             }
         }
@@ -250,12 +270,7 @@ namespace VisualLogicCompanion
             if (hello != null)
             {
                 status = "connected";
-                banner = "";
-                int major, minor;
-                string version = hello.Str("modVersion", "?");
-                if (Presence.ParseProtocol(hello.Str("protocol"), out major, out minor) && minor > Envelope.Minor)
-                    banner = "Visual Logic " + version + " speaks companion protocol " + major + "." + minor + "; this app speaks "
-                        + Envelope.Protocol + ". Everything here works; update the companion for the newest features.";
+                banner = ""; // how well this app fits that Visual Logic is the compat status's job
                 return;
             }
             if (candidates.Count == 0) { status = "searching"; banner = "Visual Logic hasn't run on this PC yet. Start Space Engineers with Visual Logic in your world."; return; }

@@ -10,15 +10,15 @@ namespace VisualLogic.Companion
     {
         public const int MaxBodyChars = 256 * 1024;
 
-        public class Construct { public string Id, Name; public int Grids, Drills, DrillsOn; public double CargoFill; }
-        public class Dashboard { public string Id, Block, BlockName, Project, Screen, Warning; public int Node; public bool Live, Use; }
+        public class Construct { public string Id, Name, Signal = "ok", Access = "tablet"; public int Grids, Drills, DrillsOn; public double CargoFill; }
+        public class Dashboard { public string Id, Block, Construct, BlockName, Project, Screen, Warning; public int Node; public bool Live, Use; }
         public class Reading { public string Id, Dashboard, Name, Unit, Colour; public object Value; }
         public class Button { public string Id, Dashboard, Name; }
         public class Switch { public string Id, Dashboard, Name; public bool On, Auto; }
         public class Slider { public string Id, Dashboard, Name, Type, Unit; public double Value, Min, Max; public bool Auto; }
         public class Block { public string Id, Name, Type, Construct; public bool Enabled, Working; }
         public class LogicButton { public int Number; public string Name; }
-        public class LogicBlock { public string Id, Name; public List<LogicButton> Buttons = new List<LogicButton>(); }
+        public class LogicBlock { public string Id, Name, Construct; public List<LogicButton> Buttons = new List<LogicButton>(); }
 
         public string Session = "";
         public long AtMs;
@@ -76,12 +76,12 @@ namespace VisualLogic.Companion
                 .Set("truncated", Truncated);
             var l = new List<object>();
             foreach (var c in Constructs)
-                l.Add(new JObj().Set("id", c.Id).Set("name", c.Name).Set("grids", (long)c.Grids).Set("drills", (long)c.Drills)
+                l.Add(new JObj().Set("id", c.Id).Set("name", c.Name).Set("signal", c.Signal).Set("access", c.Access).Set("grids", (long)c.Grids).Set("drills", (long)c.Drills)
                     .Set("drillsOn", (long)c.DrillsOn).Set("cargoFill", c.CargoFill));
             o.Set("constructs", l);
             l = new List<object>();
             foreach (var d in Dashboards)
-                l.Add(new JObj().Set("id", d.Id).Set("block", d.Block).Set("blockName", d.BlockName).Set("project", d.Project)
+                l.Add(new JObj().Set("id", d.Id).Set("block", d.Block).Set("construct", d.Construct).Set("blockName", d.BlockName).Set("project", d.Project)
                     .Set("node", (long)d.Node).Set("screen", d.Screen).Set("live", d.Live).Set("use", d.Use).Set("warning", d.Warning));
             o.Set("dashboards", l);
             l = new List<object>();
@@ -110,7 +110,7 @@ namespace VisualLogic.Companion
             {
                 var buttons = new List<object>();
                 foreach (var b in lb.Buttons) buttons.Add(new JObj().Set("number", (long)b.Number).Set("name", b.Name));
-                l.Add(new JObj().Set("id", lb.Id).Set("name", lb.Name).Set("buttons", buttons));
+                l.Add(new JObj().Set("id", lb.Id).Set("name", lb.Name).Set("construct", lb.Construct).Set("buttons", buttons));
             }
             o.Set("logicBlocks", l);
             return o;
@@ -127,10 +127,10 @@ namespace VisualLogic.Companion
             m.SimSpeed = o.Num("simSpeed", 1);
             m.Truncated = o.Bool("truncated");
             foreach (var x in Items(o, "constructs"))
-                m.Constructs.Add(new Construct { Id = x.Str("id", ""), Name = x.Str("name", ""), Grids = (int)x.Long("grids"), Drills = (int)x.Long("drills"),
+                m.Constructs.Add(new Construct { Id = x.Str("id", ""), Name = x.Str("name", ""), Signal = x.Str("signal", "ok"), Access = x.Str("access", "tablet"), Grids = (int)x.Long("grids"), Drills = (int)x.Long("drills"),
                     DrillsOn = (int)x.Long("drillsOn"), CargoFill = x.Num("cargoFill", 0) });
             foreach (var x in Items(o, "dashboards"))
-                m.Dashboards.Add(new Dashboard { Id = x.Str("id", ""), Block = x.Str("block", ""), BlockName = x.Str("blockName", ""), Project = x.Str("project", ""),
+                m.Dashboards.Add(new Dashboard { Id = x.Str("id", ""), Block = x.Str("block", ""), Construct = x.Str("construct"), BlockName = x.Str("blockName", ""), Project = x.Str("project", ""),
                     Node = (int)x.Long("node"), Screen = x.Str("screen", ""), Live = x.Bool("live"), Use = x.Bool("use", true), Warning = x.Str("warning") });
             foreach (var x in Items(o, "readings"))
                 m.Readings.Add(new Reading { Id = x.Str("id", ""), Dashboard = x.Str("dashboard", ""), Name = x.Str("name", ""), Value = x["value"], Unit = x.Str("unit", ""), Colour = x.Str("colour") });
@@ -146,7 +146,7 @@ namespace VisualLogic.Companion
                     Enabled = x.Bool("enabled"), Working = x.Bool("working") });
             foreach (var x in Items(o, "logicBlocks"))
             {
-                var lb = new LogicBlock { Id = x.Str("id", ""), Name = x.Str("name", "") };
+                var lb = new LogicBlock { Id = x.Str("id", ""), Name = x.Str("name", ""), Construct = x.Str("construct") };
                 foreach (var b in Items(x, "buttons")) lb.Buttons.Add(new LogicButton { Number = (int)b.Long("number"), Name = b.Str("name", "") });
                 m.LogicBlocks.Add(lb);
             }
@@ -178,12 +178,12 @@ namespace VisualLogic.Companion
         }
 
         public static JObj ModHello(string modVersion, string session, string world, string player, string role, string remote,
-            long heartbeatMs, long intervalMs, string appSeen, bool active = true)
+            long heartbeatMs, long intervalMs, string appSeen, bool active = true, string gameVersion = "", string range = "on")
         {
             var caps = new List<object>();
             if (remote != "off") foreach (var c in Capabilities) if (remote == "full" || c == "dashboards" || c == "blocks") caps.Add(c);
             return new JObj().Set("mod", "Visual Logic").Set("modVersion", modVersion).Set("protocol", Envelope.Protocol).Set("session", session)
-                .Set("world", world).Set("player", player).Set("role", role).Set("capabilities", caps).Set("remote", remote)
+                .Set("gameVersion", gameVersion ?? "").Set("world", world).Set("player", player).Set("role", role).Set("range", range).Set("capabilities", caps).Set("remote", remote)
                 .Set("heartbeatMs", heartbeatMs).Set("intervalMs", intervalMs).Set("appSeen", appSeen ?? "").Set("active", active);
         }
     }
